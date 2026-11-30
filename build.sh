@@ -19,7 +19,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleDevelopmentRegion</key>
     <string>zh_CN</string>
     <key>CFBundleDisplayName</key>
-    <string>小橘</string>
+    <string>仙剑桌面宠物</string>
     <key>CFBundleExecutable</key>
     <string>DesktopPet</string>
     <key>CFBundleIdentifier</key>
@@ -31,9 +31,9 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.10</string>
+    <string>1.15</string>
     <key>CFBundleVersion</key>
-    <string>11</string>
+    <string>16</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>

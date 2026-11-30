@@ -110,23 +110,43 @@ private final class PetWindow: NSWindow {
     override var canBecomeMain: Bool { false }
 }
 
+private let spritePixelScale: CGFloat = 2.0
+
 private enum PetSkin: String {
-    case cat
-    case elephant
-    case threeEye
     case liXiaoyao
     case zhaoLinger
     case linYueru
     case anu
+    case liuJinyuan
+    case wuHou
+    case gaiLuojiao
+    case tianGuiHuang
+    case zhenYuMingWang
+    case baiYueJiaoZhu
+    case jiuJianXian
+    case shuiMoShou
+    case jianSheng
+    case liDaNiang
+    case linTianNan
+    case shiZhangLao
+    case shengGu
+    case baiMiaoZuZhang
+    case wuWang
+    case caiYi
+    case hanYiXian
+    case hanMengCi
+    case tangYu
+    case aTao
+    case liuFuRen
+    case sheYaoNan
+    case jiSanNiang
+    case liuMeiNiang
+    case shuZhongXian
+    case chenSiGui
+    case qiLinLaoRen
 
     var displayName: String {
         switch self {
-        case .cat:
-            return "小橘"
-        case .elephant:
-            return "小象"
-        case .threeEye:
-            return "三眼"
         case .liXiaoyao:
             return "李逍遥"
         case .zhaoLinger:
@@ -135,13 +155,65 @@ private enum PetSkin: String {
             return "林月如"
         case .anu:
             return "阿奴"
+        case .liuJinyuan:
+            return "刘晋元"
+        case .wuHou:
+            return "巫后"
+        case .gaiLuojiao:
+            return "盖罗娇"
+        case .tianGuiHuang:
+            return "天鬼皇"
+        case .zhenYuMingWang:
+            return "镇狱明王"
+        case .baiYueJiaoZhu:
+            return "拜月教主"
+        case .jiuJianXian:
+            return "酒剑仙"
+        case .shuiMoShou:
+            return "水魔兽"
+        case .jianSheng:
+            return "剑圣"
+        case .liDaNiang:
+            return "李大娘"
+        case .linTianNan:
+            return "林天南"
+        case .shiZhangLao:
+            return "石长老"
+        case .shengGu:
+            return "圣姑"
+        case .baiMiaoZuZhang:
+            return "白苗族长"
+        case .wuWang:
+            return "巫王"
+        case .caiYi:
+            return "彩依"
+        case .hanYiXian:
+            return "韩医仙"
+        case .hanMengCi:
+            return "韩梦慈"
+        case .tangYu:
+            return "唐钰"
+        case .aTao:
+            return "阿桃"
+        case .liuFuRen:
+            return "刘夫人"
+        case .sheYaoNan:
+            return "蛇妖男"
+        case .jiSanNiang:
+            return "姬三娘"
+        case .liuMeiNiang:
+            return "柳媚娘"
+        case .shuZhongXian:
+            return "书中仙"
+        case .chenSiGui:
+            return "沉思鬼"
+        case .qiLinLaoRen:
+            return "麒麟老人"
         }
     }
 
-    var imageResourceName: String? {
+    var imageResourceName: String {
         switch self {
-        case .cat, .elephant, .threeEye:
-            return nil
         case .liXiaoyao:
             return "li-xiaoyao"
         case .zhaoLinger:
@@ -150,12 +222,84 @@ private enum PetSkin: String {
             return "lin-yueru"
         case .anu:
             return "anu"
+        case .liuJinyuan:
+            return "liu-jinyuan"
+        case .wuHou:
+            return "wu-hou"
+        case .gaiLuojiao:
+            return "gai-luojiao"
+        case .tianGuiHuang:
+            return "tian-gui-huang"
+        case .zhenYuMingWang:
+            return "zhen-yu-ming-wang"
+        case .baiYueJiaoZhu:
+            return "bai-yue-jiao-zhu"
+        case .jiuJianXian:
+            return "jiu-jian-xian"
+        case .shuiMoShou:
+            return "shui-mo-shou"
+        case .jianSheng:
+            return "jian-sheng"
+        case .liDaNiang:
+            return "li-da-niang"
+        case .linTianNan:
+            return "lin-tian-nan"
+        case .shiZhangLao:
+            return "shi-zhang-lao"
+        case .shengGu:
+            return "sheng-gu"
+        case .baiMiaoZuZhang:
+            return "bai-miao-zu-zhang"
+        case .wuWang:
+            return "wu-wang"
+        case .caiYi:
+            return "cai-yi"
+        case .hanYiXian:
+            return "han-yi-xian"
+        case .hanMengCi:
+            return "han-meng-ci"
+        case .tangYu:
+            return "tang-yu"
+        case .aTao:
+            return "a-tao"
+        case .liuFuRen:
+            return "liu-fu-ren"
+        case .sheYaoNan:
+            return "she-yao-nan"
+        case .jiSanNiang:
+            return "ji-san-niang"
+        case .liuMeiNiang:
+            return "liu-mei-niang"
+        case .shuZhongXian:
+            return "shu-zhong-xian"
+        case .chenSiGui:
+            return "chen-si-gui"
+        case .qiLinLaoRen:
+            return "qi-lin-lao-ren"
+        }
+    }
+
+    var displayScale: CGFloat {
+        switch self {
+        case .qiLinLaoRen:
+            return 1.65
+        case .shuiMoShou:
+            return 1.4
+        default:
+            return 1.0
         }
     }
 
     static let all: [PetSkin] = [
-        .elephant, .cat, .threeEye,
-        .liXiaoyao, .zhaoLinger, .linYueru, .anu
+        .liXiaoyao, .zhaoLinger, .linYueru,
+        .anu, .liuJinyuan, .wuHou, .gaiLuojiao,
+        .tianGuiHuang, .zhenYuMingWang, .baiYueJiaoZhu,
+        .jiuJianXian, .shuiMoShou, .jianSheng,
+        .liDaNiang, .linTianNan, .shiZhangLao, .shengGu,
+        .baiMiaoZuZhang, .wuWang, .caiYi, .hanYiXian,
+        .hanMengCi, .tangYu, .aTao, .liuFuRen,
+        .sheYaoNan, .jiSanNiang, .liuMeiNiang,
+        .shuZhongXian, .chenSiGui, .qiLinLaoRen
     ]
 
     private static let storageKey = "desktopPet.skin"
@@ -165,83 +309,13 @@ private enum PetSkin: String {
             let rawValue = UserDefaults.standard.string(forKey: storageKey),
             let skin = PetSkin(rawValue: rawValue)
         else {
-            return .elephant
+            return .liXiaoyao
         }
         return skin
     }
 
     func save() {
         UserDefaults.standard.set(rawValue, forKey: Self.storageKey)
-    }
-}
-
-private struct PixelPalette {
-    let outline: NSColor
-    let body: NSColor
-    let light: NSColor
-    let dark: NSColor
-    let cream: NSColor
-    let eye: NSColor
-    let white: NSColor
-    let pink: NSColor
-    let accent: NSColor
-    let tusk: NSColor
-
-    static let cat = PixelPalette(
-        outline: rgb(0x3A2A24),
-        body: rgb(0xF6A94A),
-        light: rgb(0xFFD37A),
-        dark: rgb(0xCF7F2E),
-        cream: rgb(0xFFF1D0),
-        eye: rgb(0x261A16),
-        white: rgb(0xFFFFFF),
-        pink: rgb(0xEF8E9A),
-        accent: rgb(0x49D8C8),
-        tusk: rgb(0xFFFFFF)
-    )
-
-    static let elephant = PixelPalette(
-        outline: rgb(0x24334A),
-        body: rgb(0x7EA7CC),
-        light: rgb(0xB9D5EC),
-        dark: rgb(0x5E83A8),
-        cream: rgb(0xE7F3FF),
-        eye: rgb(0x1C2633),
-        white: rgb(0xFFFFFF),
-        pink: rgb(0xE99BB7),
-        accent: rgb(0x50E0D0),
-        tusk: rgb(0xFFF1D4)
-    )
-
-    static let threeEye = PixelPalette(
-        outline: rgb(0x10151E),
-        body: rgb(0x202735),
-        light: rgb(0x394355),
-        dark: rgb(0x0B0F16),
-        cream: rgb(0xFFD8BE),
-        eye: rgb(0x171C25),
-        white: rgb(0xFFFFFF),
-        pink: rgb(0xE99595),
-        accent: rgb(0x4FE0CF),
-        tusk: rgb(0xF8F4E8)
-    )
-}
-
-private struct PixelCanvas {
-    let origin: NSPoint
-    let scale: CGFloat
-    let gridSize: Int
-
-    func fill(_ x: Int, _ y: Int, _ width: Int, _ height: Int, _ color: NSColor) {
-        guard width > 0, height > 0 else { return }
-        let rect = NSRect(
-            x: origin.x + CGFloat(x) * scale,
-            y: origin.y + CGFloat(gridSize - y - height) * scale,
-            width: CGFloat(width) * scale,
-            height: CGFloat(height) * scale
-        )
-        color.setFill()
-        NSBezierPath(rect: rect).fill()
     }
 }
 
@@ -259,16 +333,6 @@ private final class PetView: NSView {
         }
     }
 
-    private var activePixelScale: CGFloat {
-        if skin.imageResourceName != nil {
-            return 2.0
-        }
-        return skin == .threeEye ? 2.0 : 3.0
-    }
-
-    private var activeSpriteGridSize: Int {
-        skin == .threeEye ? 48 : 32
-    }
     private let startedAt = ProcessInfo.processInfo.systemUptime
     private var skinImages: [PetSkin: NSImage] = [:]
     private var uiImages: [String: NSImage] = [:]
@@ -334,35 +398,27 @@ private final class PetView: NSView {
         let bob = quantize(rawBob)
         let bounceOffset = quantize(bounceOffset(at: time))
         let blink = previewBlink ?? blinkAmount(at: time)
-        let spriteRect = spriteRect(yOffset: bob + bounceOffset)
+        let spriteBounds = spriteRect(yOffset: bob + bounceOffset)
+        let spriteDisplayRect = displayRect(in: spriteBounds)
 
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current?.shouldAntialias = false
         drawShadow(centerX: bounds.midX)
-        drawActiveAura(rect: spriteRect, elapsed: elapsed)
-        drawSprite(in: spriteRect, blink: blink)
+        drawActiveAura(rect: spriteBounds.union(spriteDisplayRect), elapsed: elapsed)
+        drawSprite(in: spriteDisplayRect, blink: blink)
         NSGraphicsContext.restoreGraphicsState()
 
         if let text = visibleSpeech(at: time) {
-            drawSpeechBubble(text, above: spriteRect.maxY)
+            drawSpeechBubble(text, above: spriteDisplayRect.maxY)
         }
     }
 
     private func quantize(_ value: CGFloat) -> CGFloat {
-        floor(value / activePixelScale) * activePixelScale
+        floor(value / spritePixelScale) * spritePixelScale
     }
 
     private func spriteRect(yOffset: CGFloat) -> NSRect {
-        if skin.imageResourceName != nil {
-            return NSRect(x: 40, y: 16 + yOffset, width: bounds.width - 80, height: 104)
-        }
-        let spriteSize = CGFloat(activeSpriteGridSize) * activePixelScale
-        return NSRect(
-            x: floor((bounds.width - spriteSize) / 2.0),
-            y: 25.0 + yOffset,
-            width: spriteSize,
-            height: spriteSize
-        )
+        NSRect(x: 40, y: 16 + yOffset, width: bounds.width - 80, height: 104)
     }
 
     private func currentTime() -> TimeInterval {
@@ -402,7 +458,7 @@ private final class PetView: NSView {
     }
 
     private func drawShadow(centerX: CGFloat) {
-        let halfWidth: CGFloat = skin.imageResourceName == nil ? 24 : 19
+        let halfWidth: CGFloat = 19
         let shadow = rgb(0x263244, alpha: 0.14)
         fillScreenRect(NSRect(x: centerX - halfWidth, y: 20, width: halfWidth * 2, height: 3), color: shadow)
         fillScreenRect(NSRect(x: centerX - halfWidth * 0.75, y: 17, width: halfWidth * 1.5, height: 3), color: rgb(0x263244, alpha: 0.09))
@@ -412,7 +468,7 @@ private final class PetView: NSView {
         guard isKeepingAwake else { return }
         let pulse = CGFloat((sin(elapsed * 2.8) + 1.0) / 2.0)
         let color = rgb(0x50E0D0, alpha: 0.34 + pulse * 0.22)
-        let unit = activePixelScale
+        let unit = spritePixelScale
         let left = rect.minX - unit * 2
         let right = rect.maxX + unit
         let bottom = rect.minY + unit * 2
@@ -430,51 +486,49 @@ private final class PetView: NSView {
     }
 
     private func drawSprite(in rect: NSRect, blink: CGFloat) {
-        if let image = bundledImage(for: skin) {
-            let targetRect = aspectFitRect(imageSize: image.size, in: rect)
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current?.imageInterpolation = .none
-            image.draw(
-                in: targetRect,
-                from: NSRect(origin: .zero, size: image.size),
-                operation: .sourceOver,
-                fraction: 1.0,
-                respectFlipped: false,
-                hints: nil
-            )
-            NSGraphicsContext.restoreGraphicsState()
-            return
-        }
-
-        let canvas = PixelCanvas(origin: rect.origin, scale: activePixelScale, gridSize: activeSpriteGridSize)
-        switch skin {
-        case .cat:
-            drawCat(on: canvas, blink: blink)
-        case .elephant:
-            drawElephant(on: canvas, blink: blink)
-        case .threeEye:
-            drawThreeEye(on: canvas, blink: blink)
-        case .liXiaoyao, .zhaoLinger, .linYueru, .anu:
-            break
-        }
+        let image = bundledImage(for: skin)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current?.imageInterpolation = .none
+        image.draw(
+            in: rect,
+            from: NSRect(origin: .zero, size: image.size),
+            operation: .sourceOver,
+            fraction: 1.0,
+            respectFlipped: false,
+            hints: nil
+        )
+        NSGraphicsContext.restoreGraphicsState()
     }
 
-    private func bundledImage(for skin: PetSkin) -> NSImage? {
+    private func bundledImage(for skin: PetSkin) -> NSImage {
         if let cached = skinImages[skin] {
             return cached
         }
         guard
-            let resourceName = skin.imageResourceName,
-            let url = Bundle.main.url(forResource: resourceName, withExtension: "png", subdirectory: "Skins"),
+            let url = Bundle.main.url(
+                forResource: skin.imageResourceName,
+                withExtension: "png",
+                subdirectory: "Skins"
+            ),
             let image = NSImage(contentsOf: url)
         else {
-            if skin.imageResourceName != nil {
-                NSLog("DesktopPet: missing bundled skin image for %@", skin.rawValue)
-            }
-            return nil
+            fatalError("DesktopPet: missing bundled skin image for \(skin.rawValue)")
         }
         skinImages[skin] = image
         return image
+    }
+
+    private func displayRect(in bounds: NSRect) -> NSRect {
+        let image = bundledImage(for: skin)
+        let fitted = aspectFitRect(imageSize: image.size, in: bounds)
+        let scale = skin.displayScale
+        let size = NSSize(width: fitted.width * scale, height: fitted.height * scale)
+        return NSRect(
+            x: fitted.midX - size.width / 2.0,
+            y: fitted.minY,
+            width: size.width,
+            height: size.height
+        )
     }
 
     private func aspectFitRect(imageSize: NSSize, in bounds: NSRect) -> NSRect {
@@ -487,251 +541,6 @@ private final class PetView: NSView {
             width: size.width,
             height: size.height
         )
-    }
-
-    private func drawCat(on canvas: PixelCanvas, blink: CGFloat) {
-        let palette = PixelPalette.cat
-
-        let tailBlocks: [(Int, Int, Int, Int)] = [
-            (25, 17, 3, 2),
-            (27, 19, 2, 3),
-            (26, 22, 4, 2)
-        ]
-        for block in tailBlocks {
-            canvas.fill(block.0, block.1, block.2, block.3, palette.outline)
-        }
-        canvas.fill(26, 17, 1, 1, palette.body)
-        canvas.fill(27, 19, 1, 2, palette.body)
-        canvas.fill(27, 22, 2, 1, palette.body)
-
-        drawStackedShape(
-            on: canvas,
-            spans: [(3, 10, 4), (4, 9, 6), (5, 8, 7), (6, 7, 9), (7, 7, 10), (8, 7, 11)],
-            outline: palette.outline,
-            fill: palette.body
-        )
-        drawStackedShape(
-            on: canvas,
-            spans: [(3, 18, 4), (4, 17, 6), (5, 17, 7), (6, 16, 9), (7, 15, 10), (8, 14, 11)],
-            outline: palette.outline,
-            fill: palette.body
-        )
-        canvas.fill(9, 5, 4, 1, palette.pink)
-        canvas.fill(9, 6, 5, 2, palette.pink)
-        canvas.fill(19, 5, 4, 1, palette.pink)
-        canvas.fill(18, 6, 5, 2, palette.pink)
-
-        canvas.fill(9, 24, 5, 5, palette.outline)
-        canvas.fill(10, 25, 3, 3, palette.body)
-        canvas.fill(18, 24, 5, 5, palette.outline)
-        canvas.fill(19, 25, 3, 3, palette.body)
-
-        let bodySpans: [(Int, Int, Int)] = [
-            (8, 10, 12), (9, 8, 16), (10, 7, 18), (11, 6, 20),
-            (12, 6, 20), (13, 5, 22), (14, 5, 22), (15, 5, 22),
-            (16, 5, 22), (17, 5, 22), (18, 5, 22), (19, 5, 22),
-            (20, 5, 22), (21, 6, 20), (22, 6, 20), (23, 7, 18),
-            (24, 8, 16), (25, 10, 12)
-        ]
-        drawStackedShape(on: canvas, spans: bodySpans, outline: palette.outline, fill: palette.body)
-
-        canvas.fill(8, 10, 3, 2, palette.light)
-        canvas.fill(20, 11, 2, 1, palette.light)
-        canvas.fill(11, 20, 10, 1, palette.cream)
-        canvas.fill(11, 21, 10, 3, palette.cream)
-        canvas.fill(12, 24, 8, 1, palette.cream)
-
-        let eyeY = blink > 0.55 ? 14 : 12
-        let eyeHeight = blink > 0.55 ? 1 : 4
-        canvas.fill(11, eyeY, 3, eyeHeight, palette.eye)
-        canvas.fill(18, eyeY, 3, eyeHeight, palette.eye)
-        if blink <= 0.55 {
-            canvas.fill(11, 12, 1, 1, palette.white)
-            canvas.fill(18, 12, 1, 1, palette.white)
-        }
-
-        canvas.fill(8, 17, 3, 1, palette.pink)
-        canvas.fill(21, 17, 3, 1, palette.pink)
-        canvas.fill(15, 17, 2, 1, palette.eye)
-        canvas.fill(14, 18, 4, 1, palette.eye)
-    }
-
-    private func drawElephant(on canvas: PixelCanvas, blink: CGFloat) {
-        let palette = PixelPalette.elephant
-
-        let leftEarSpans: [(Int, Int, Int)] = [
-            (8, 6, 5), (9, 4, 7), (10, 3, 8), (11, 2, 10),
-            (12, 2, 10), (13, 2, 10), (14, 3, 9), (15, 4, 8),
-            (16, 5, 7), (17, 6, 6)
-        ]
-        let rightEarSpans = leftEarSpans.map { (y, x, width) in
-            (y, 32 - x - width, width)
-        }
-        drawStackedShape(on: canvas, spans: leftEarSpans, outline: palette.outline, fill: palette.body)
-        drawStackedShape(on: canvas, spans: rightEarSpans, outline: palette.outline, fill: palette.body)
-
-        canvas.fill(4, 10, 5, 1, palette.pink)
-        canvas.fill(4, 11, 6, 3, palette.pink)
-        canvas.fill(23, 10, 5, 1, palette.pink)
-        canvas.fill(22, 11, 6, 3, palette.pink)
-
-        canvas.fill(10, 24, 5, 5, palette.outline)
-        canvas.fill(11, 25, 3, 3, palette.body)
-        canvas.fill(18, 24, 5, 5, palette.outline)
-        canvas.fill(19, 25, 3, 3, palette.body)
-
-        let bodySpans: [(Int, Int, Int)] = [
-            (7, 12, 8), (8, 11, 10), (9, 10, 12), (10, 9, 14),
-            (11, 9, 14), (12, 9, 14), (13, 9, 14), (14, 9, 14),
-            (15, 9, 14), (16, 9, 14), (17, 9, 14), (18, 9, 14),
-            (19, 9, 14), (20, 9, 14), (21, 10, 12), (22, 10, 12),
-            (23, 11, 10), (24, 12, 8)
-        ]
-        drawStackedShape(on: canvas, spans: bodySpans, outline: palette.outline, fill: palette.body)
-
-        canvas.fill(11, 9, 3, 2, palette.light)
-        canvas.fill(12, 17, 8, 2, palette.cream)
-
-        canvas.fill(14, 18, 4, 10, palette.outline)
-        canvas.fill(15, 18, 2, 8, palette.body)
-        canvas.fill(16, 26, 6, 3, palette.outline)
-        canvas.fill(16, 27, 4, 1, palette.body)
-        canvas.fill(20, 23, 2, 3, palette.outline)
-        canvas.fill(19, 24, 1, 1, palette.body)
-
-        canvas.fill(12, 22, 1, 4, palette.tusk)
-        canvas.fill(19, 22, 1, 4, palette.tusk)
-
-        let eyeY = blink > 0.55 ? 13 : 12
-        let eyeHeight = blink > 0.55 ? 1 : 3
-        canvas.fill(12, eyeY, 2, eyeHeight, palette.eye)
-        canvas.fill(18, eyeY, 2, eyeHeight, palette.eye)
-        if blink <= 0.55 {
-            canvas.fill(12, 12, 1, 1, palette.white)
-            canvas.fill(18, 12, 1, 1, palette.white)
-        }
-
-        canvas.fill(8, 17, 3, 1, palette.pink)
-        canvas.fill(21, 17, 3, 1, palette.pink)
-        canvas.fill(15, 2, 2, 2, palette.accent)
-        canvas.fill(18, 5, 1, 1, palette.accent)
-    }
-
-    private func drawThreeEye(on canvas: PixelCanvas, blink: CGFloat) {
-        let rows: [String] = [
-            ".......RRRRR....................................",
-            ".......RqqrrR...................................",
-            ".......RrRqRR...................................",
-            ".......RrRrRrR..................................",
-            "........RrRqRR...............OSSSSO.............",
-            "........RrRrRqR............HHSSSSSSSO...........",
-            "........RrRrRrqRRRR.......HHSSSSSSSSSO..........",
-            "........RrrRrRRRRRrR.....HHSSSOOOOSSSSO.........",
-            "........RrrRqR....RrR...HHSSSOWWWWOSSSSO........",
-            ".........RrRrR.....RrR..OSSSSOWEEWOSSSSO........",
-            ".........RrRRrR.....RR.OSSSSSOWWWWOSSSSDO.......",
-            "..........RrRrR......RROSSSSSSOOOOSSSSSDO.......",
-            "..........RrrRqR....ROOOSSSSSSSSSSSSSSSDOOO.....",
-            "..........RrrRrRRRR.ROSOOOOSSSSSSSSSSOOOOSO.....",
-            ".........RrrrRrRrrrRrOSOSSSOOSSSSSSOOSSDOSO.....",
-            ".........RrrrrRrRrrrrOSOSSOOSSSSSSSSOOSDOSO.....",
-            "........RRrrrrRqRrrrrOOOSOWEOSSSSSSOEWODOOO.....",
-            "......RRR.RRRRRrRrrrROOOSOWEOSSSSSSOEWODOOO.....",
-            "....RRR.......RRrRrR...OSOEEOSSSSSSOEEODO.......",
-            "...RR.........RRrRrR....KSOOSSSDDSSSOOSK........",
-            "...R..........RrRqRrR....OSSSSMSSMSSSDO.........",
-            "..R...........RrRrRrR.....OSSDSMMSDSSO..........",
-            ".RR.......RRRRrrRrRrrR.....OOSSSSSSOOCO.........",
-            ".RR.....RRrrrrrrrRrRrROOWWOWWWOSSOWWWOWOCCCCO...",
-            ".RrRRR.RrrrrrrrrrRqROSSSOHOWWWWWWWWWWOWHOCCCCO..",
-            ".RrrrrRrrrrrrrrrrRrROSSSOWOOWWWWWWWWWOWOOCCCCO..",
-            ".RrrrrrrrrrrrrrrrrRrODOOOOOOWWWWWWWWWOOOOOCCCCO.",
-            ".RrrrrrrrrrrrrrrRRRrR.LCCCOCOGGGGGGGGOLOSOCCCCO.",
-            ".RrrrrrrrrrRRRRR...RqROCCCOCOWWWWWWWWOLOSOLCCCCO",
-            "..RrrrrrrRR........RrR.OCCOOOWWWWWWWWOOODOOCCCCO",
-            "...RrrrRR..........RrR..OCOOOOOOCCOOOOOOOOOCCCCO",
-            "...RrRR.............RrR.....OUUOCCOUUO...OLCCO..",
-            "....R...............RqR.....OUUO..OUUO..OCCO....",
-            ".....................RrR....OVUO..OVUO..........",
-            ".....................RrR....OVUO..OVUO..........",
-            ".....................RrR....OUUO..OUUO..........",
-            "......................RqR.OOOOOO..OOOOOO........",
-            "......................RrR.WWWWWW..WWWWWW........",
-            "......................RrRGGGGGGG..GGGGGGG.......",
-            ".......................RrR......................",
-            ".......................RqR......................",
-            "........................RrR.....................",
-            "........................RrR.....................",
-            "........................RrR.....................",
-            ".........................RqR....................",
-            ".........................RrR....................",
-            ".........................RrR....................",
-            "..........................RrR...................",        ]
-        let skinLight = rgb(0xFFE8D7)
-        let skinShade = rgb(0xE4AA88)
-        let sclera = rgb(0xFFF9EE)
-        let shirtShade = rgb(0xD7D8D4)
-        let cape = rgb(0x123B6D)
-        let capeLight = rgb(0x2B64A8)
-        let capeDark = rgb(0x0B2345)
-        let pants = rgb(0x1C4D8C)
-        let pantsLight = rgb(0x2B6DB6)
-        let gold = rgb(0xE9B83E)
-        let red = rgb(0xD02230)
-        let redLight = rgb(0xF04A4D)
-        let redDark = rgb(0x761019)
-        let mouth = rgb(0x7D3835)
-
-        let colors: [Character: NSColor] = [
-            "O": PixelPalette.threeEye.outline,
-            "S": PixelPalette.threeEye.cream,
-            "H": skinLight,
-            "D": skinShade,
-            "W": sclera,
-            "G": shirtShade,
-            "E": PixelPalette.threeEye.eye,
-            "C": cape,
-            "L": capeLight,
-            "B": capeDark,
-            "U": pants,
-            "V": pantsLight,
-            "R": redDark,
-            "r": red,
-            "q": redLight,
-            "Y": gold,
-            "M": mouth,
-            "K": PixelPalette.threeEye.pink
-        ]
-
-        for (y, row) in rows.enumerated() {
-            for (x, character) in row.enumerated() {
-                guard let color = colors[character] else { continue }
-                canvas.fill(x, y, 1, 1, color)
-            }
-        }
-
-        if blink > 0.55 {
-            let leftEye = (x: 25, y: 15, width: 4, height: 5)
-            let rightEye = (x: 35, y: 15, width: 4, height: 5)
-            for eye in [leftEye, rightEye] {
-                canvas.fill(eye.x, eye.y, eye.width, eye.height, PixelPalette.threeEye.cream)
-                canvas.fill(eye.x, eye.y + 2, eye.width, 1, PixelPalette.threeEye.outline)
-            }
-        }
-    }
-
-    private func drawStackedShape(
-        on canvas: PixelCanvas,
-        spans: [(Int, Int, Int)],
-        outline: NSColor,
-        fill: NSColor
-    ) {
-        for (index, span) in spans.enumerated() {
-            canvas.fill(span.1, span.0, span.2, 1, outline)
-            if index > 0, index < spans.count - 1 {
-                canvas.fill(span.1 + 1, span.0, span.2 - 2, 1, fill)
-            }
-        }
     }
 
     private func drawSpeechBubble(_ text: String, above spriteTop: CGFloat) {
@@ -1164,9 +973,9 @@ if let previewIndex = arguments.firstIndex(of: "--render-preview"), previewIndex
     do {
         let skin: PetSkin
         if let skinIndex = arguments.firstIndex(of: "--skin"), skinIndex + 1 < arguments.count {
-            skin = PetSkin(rawValue: arguments[skinIndex + 1]) ?? .elephant
+            skin = PetSkin(rawValue: arguments[skinIndex + 1]) ?? .liXiaoyao
         } else {
-            skin = .elephant
+            skin = .liXiaoyao
         }
         try renderPreview(to: arguments[previewIndex + 1], skin: skin)
         print("预览已生成：\(arguments[previewIndex + 1])")
