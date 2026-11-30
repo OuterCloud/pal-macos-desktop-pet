@@ -319,6 +319,28 @@ private enum PetSkin: String {
     }
 }
 
+private enum AutoSkinMode: String {
+    case sequential
+    case random
+
+    private static let storageKey = "desktopPet.autoSkinMode"
+
+    static var saved: AutoSkinMode? {
+        guard let rawValue = UserDefaults.standard.string(forKey: storageKey) else {
+            return nil
+        }
+        return AutoSkinMode(rawValue: rawValue)
+    }
+
+    func save() {
+        UserDefaults.standard.set(rawValue, forKey: Self.storageKey)
+    }
+
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: storageKey)
+    }
+}
+
 private final class PetView: NSView {
     var onPetClicked: ((NSPoint) -> Void)?
     var isKeepingAwake = false {
@@ -341,6 +363,7 @@ private final class PetView: NSView {
     private var isHovering = false
     private var speechText: String?
     private var speechUntil: TimeInterval = 0
+    private var greetingUntil: TimeInterval = 0
     private var bounceStartedAt: TimeInterval = -1
     private var nextBlinkAt = ProcessInfo.processInfo.systemUptime + 3.2
     private var blinkStartedAt: TimeInterval = -10
@@ -352,6 +375,10 @@ private final class PetView: NSView {
     var previewElapsed: TimeInterval?
     var previewBlink: CGFloat?
     var persistSkinSelection = true
+
+    var isGreetingActive: Bool {
+        currentTime() < greetingUntil
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -375,6 +402,16 @@ private final class PetView: NSView {
     }
 
     func say(_ text: String, seconds: TimeInterval = 4.0) {
+        greetingUntil = 0
+        showSpeech(text, seconds: seconds)
+    }
+
+    func sayGreeting(_ text: String, seconds: TimeInterval = 4.0) {
+        showSpeech(text, seconds: seconds)
+        greetingUntil = speechUntil
+    }
+
+    private func showSpeech(_ text: String, seconds: TimeInterval) {
         speechText = text
         speechUntil = currentTime() + seconds
         needsDisplay = true
@@ -732,18 +769,27 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private let keepAwake = KeepAwakeController()
     private var menu: NSMenu!
     private var keepAwakeItem: NSMenuItem!
+    private var sequentialSkinItem: NSMenuItem!
+    private var randomSkinItem: NSMenuItem!
     private var skinMenuItems: [PetSkin: NSMenuItem] = [:]
+    private var autoSkinMode: AutoSkinMode? = AutoSkinMode.saved
+    private var autoSkinTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupWindow()
         setupMenu()
         wireActions()
         petView.startAnimating()
-        petView.say("我是\(petView.skin.displayName)，点我一下看看能做什么。", seconds: 7)
+        if let autoSkinMode {
+            startAutoSkinSwitching(autoSkinMode)
+        }
+        petView.sayGreeting("我是\(petView.skin.displayName)，点我一下看看能做什么。", seconds: 7)
         window.orderFrontRegardless()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        autoSkinTimer?.invalidate()
+        autoSkinTimer = nil
         keepAwake.stop()
     }
 
@@ -795,6 +841,20 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         skinRootItem.image = NSImage(systemSymbolName: "person.crop.circle", accessibilityDescription: nil)
         let skinMenu = NSMenu()
         skinMenu.autoenablesItems = false
+
+        sequentialSkinItem = NSMenuItem(title: "顺序", action: #selector(selectSequentialMode), keyEquivalent: "")
+        sequentialSkinItem.target = self
+        sequentialSkinItem.image = NSImage(systemSymbolName: "arrow.right.circle", accessibilityDescription: nil)
+        sequentialSkinItem.isEnabled = true
+        skinMenu.addItem(sequentialSkinItem)
+
+        randomSkinItem = NSMenuItem(title: "随机", action: #selector(selectRandomMode), keyEquivalent: "")
+        randomSkinItem.target = self
+        randomSkinItem.image = NSImage(systemSymbolName: "shuffle", accessibilityDescription: nil)
+        randomSkinItem.isEnabled = true
+        skinMenu.addItem(randomSkinItem)
+        skinMenu.addItem(.separator())
+
         for skin in PetSkin.all {
             let item = NSMenuItem(title: skin.displayName, action: #selector(selectSkin(_:)), keyEquivalent: "")
             item.target = self
@@ -868,8 +928,66 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateSkinItems() {
         for (skin, item) in skinMenuItems {
-            item.state = skin == petView.skin ? .on : .off
+            item.state = autoSkinMode == nil && skin == petView.skin ? .on : .off
         }
+        sequentialSkinItem.state = autoSkinMode == .sequential ? .on : .off
+        randomSkinItem.state = autoSkinMode == .random ? .on : .off
+    }
+
+    private func startAutoSkinSwitching(_ mode: AutoSkinMode) {
+        autoSkinMode = mode
+        mode.save()
+
+        autoSkinTimer?.invalidate()
+        let timer = Timer(timeInterval: 5.0, repeats: true) { [weak self] _ in
+            self?.advanceSkin()
+        }
+        autoSkinTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+        updateSkinItems()
+    }
+
+    private func stopAutoSkinSwitching() {
+        autoSkinTimer?.invalidate()
+        autoSkinTimer = nil
+        autoSkinMode = nil
+        AutoSkinMode.clear()
+    }
+
+    private func advanceSkin() {
+        guard let autoSkinMode else { return }
+
+        let nextSkin: PetSkin
+        switch autoSkinMode {
+        case .sequential:
+            guard let currentIndex = PetSkin.all.firstIndex(of: petView.skin) else {
+                fatalError("DesktopPet: current skin is not in PetSkin.all")
+            }
+            nextSkin = PetSkin.all[(currentIndex + 1) % PetSkin.all.count]
+        case .random:
+            let candidates = PetSkin.all.filter { $0 != petView.skin }
+            guard let randomSkin = candidates.randomElement() else { return }
+            nextSkin = randomSkin
+        }
+
+        let shouldRegreet = petView.isGreetingActive
+        petView.skin = nextSkin
+        updateSkinItems()
+        if shouldRegreet {
+            greet()
+        }
+    }
+
+    @objc private func selectSequentialMode() {
+        startAutoSkinSwitching(.sequential)
+        petView.bounce()
+        petView.say("顺序切换已开启，每 5 秒换一次。", seconds: 4)
+    }
+
+    @objc private func selectRandomMode() {
+        startAutoSkinSwitching(.random)
+        petView.bounce()
+        petView.say("随机切换已开启，每 5 秒换一次。", seconds: 4)
     }
 
     @objc private func selectSkin(_ sender: NSMenuItem) {
@@ -878,26 +996,38 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             let skin = PetSkin(rawValue: rawValue)
         else { return }
 
+        let wasAutoSwitching = autoSkinMode != nil
+        let shouldRegreet = petView.isGreetingActive
+        stopAutoSkinSwitching()
+
         if skin == petView.skin {
+            updateSkinItems()
             petView.bounce()
+            if wasAutoSwitching {
+                petView.say("已停止自动切换，保持\(skin.displayName)。", seconds: 3)
+            }
             return
         }
 
         petView.skin = skin
         updateSkinItems()
-        petView.bounce()
-        petView.say("切换成\(skin.displayName)啦。", seconds: 3)
+        if shouldRegreet {
+            greet()
+        } else {
+            petView.bounce()
+            petView.say("切换成\(skin.displayName)啦。", seconds: 3)
+        }
     }
 
     @objc private func greet() {
         let name = petView.skin.displayName
         let messages = [
-            "我在。今天也辛苦啦。",
-            "记得喝口水，再继续。",
-            "需要我帮忙时，点开菜单就好。",
-            "\(name)随时待命。"
+            "我是\(name)，今天也辛苦啦。",
+            "我是\(name)，记得喝口水再继续。",
+            "我是\(name)，需要帮忙时点开菜单就好。",
+            "\(name)在这里，随时待命。"
         ]
-        petView.say(messages.randomElement() ?? "我在。", seconds: 4)
+        petView.sayGreeting(messages.randomElement() ?? "我是\(name)。", seconds: 4)
         petView.bounce()
     }
 
