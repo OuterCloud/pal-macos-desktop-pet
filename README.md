@@ -26,43 +26,43 @@
 ## 运行
 
 ```bash
-open DesktopPet.app
+open "仙剑桌面宠物.app"
 ```
 
 ## 预览图
 
 ```bash
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-li-xiaoyao-preview.png --skin liXiaoyao
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-zhao-linger-preview.png --skin zhaoLinger
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-lin-yueru-preview.png --skin linYueru
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-anu-preview.png --skin anu
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-liu-jinyuan-preview.png --skin liuJinyuan
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-wu-hou-preview.png --skin wuHou
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-gai-luojiao-preview.png --skin gaiLuojiao
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-tian-gui-huang-preview.png --skin tianGuiHuang
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-zhen-yu-ming-wang-preview.png --skin zhenYuMingWang
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-bai-yue-jiao-zhu-preview.png --skin baiYueJiaoZhu
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-jiu-jian-xian-preview.png --skin jiuJianXian
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-shui-mo-shou-preview.png --skin shuiMoShou
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-jian-sheng-preview.png --skin jianSheng
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-li-da-niang-preview.png --skin liDaNiang
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-lin-tian-nan-preview.png --skin linTianNan
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-shi-zhang-lao-preview.png --skin shiZhangLao
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-sheng-gu-preview.png --skin shengGu
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-bai-miao-zu-zhang-preview.png --skin baiMiaoZuZhang
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-wu-wang-preview.png --skin wuWang
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-cai-yi-preview.png --skin caiYi
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-han-yi-xian-preview.png --skin hanYiXian
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-han-meng-ci-preview.png --skin hanMengCi
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-tang-yu-preview.png --skin tangYu
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-a-tao-preview.png --skin aTao
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-liu-fu-ren-preview.png --skin liuFuRen
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-she-yao-nan-preview.png --skin sheYaoNan
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-ji-san-niang-preview.png --skin jiSanNiang
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-liu-mei-niang-preview.png --skin liuMeiNiang
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-shu-zhong-xian-preview.png --skin shuZhongXian
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-chen-si-gui-preview.png --skin chenSiGui
-./DesktopPet.app/Contents/MacOS/DesktopPet --render-preview pet-qi-lin-lao-ren-preview.png --skin qiLinLaoRen
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-li-xiaoyao-preview.png --skin liXiaoyao
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-zhao-linger-preview.png --skin zhaoLinger
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-lin-yueru-preview.png --skin linYueru
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-anu-preview.png --skin anu
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-liu-jinyuan-preview.png --skin liuJinyuan
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-wu-hou-preview.png --skin wuHou
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-gai-luojiao-preview.png --skin gaiLuojiao
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-tian-gui-huang-preview.png --skin tianGuiHuang
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-zhen-yu-ming-wang-preview.png --skin zhenYuMingWang
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-bai-yue-jiao-zhu-preview.png --skin baiYueJiaoZhu
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-jiu-jian-xian-preview.png --skin jiuJianXian
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-shui-mo-shou-preview.png --skin shuiMoShou
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-jian-sheng-preview.png --skin jianSheng
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-li-da-niang-preview.png --skin liDaNiang
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-lin-tian-nan-preview.png --skin linTianNan
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-shi-zhang-lao-preview.png --skin shiZhangLao
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-sheng-gu-preview.png --skin shengGu
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-bai-miao-zu-zhang-preview.png --skin baiMiaoZuZhang
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-wu-wang-preview.png --skin wuWang
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-cai-yi-preview.png --skin caiYi
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-han-yi-xian-preview.png --skin hanYiXian
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-han-meng-ci-preview.png --skin hanMengCi
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-tang-yu-preview.png --skin tangYu
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-a-tao-preview.png --skin aTao
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-liu-fu-ren-preview.png --skin liuFuRen
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-she-yao-nan-preview.png --skin sheYaoNan
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-ji-san-niang-preview.png --skin jiSanNiang
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-liu-mei-niang-preview.png --skin liuMeiNiang
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-shu-zhong-xian-preview.png --skin shuZhongXian
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-chen-si-gui-preview.png --skin chenSiGui
+./仙剑桌面宠物.app/Contents/MacOS/DesktopPet --render-preview pet-qi-lin-lao-ren-preview.png --skin qiLinLaoRen
 ```
 
 ## 素材版权
