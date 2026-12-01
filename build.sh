@@ -31,13 +31,15 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.18</string>
+    <string>1.22</string>
     <key>CFBundleVersion</key>
-    <string>19</string>
+    <string>23</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSCameraUsageDescription</key>
+    <string>守卫模式检测到有人操作电脑时，会拍摄照片并保存到桌面目录。</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSPrincipalClass</key>
@@ -50,6 +52,8 @@ swiftc \
   -O \
   -swift-version 5 \
   -framework AppKit \
+  -framework AVFoundation \
+  -framework LocalAuthentication \
   -o "$MACOS_DIR/DesktopPet" \
   "$ROOT/Sources/main.swift"
 

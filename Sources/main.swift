@@ -1,5 +1,7 @@
+import AVFoundation
 import AppKit
 import Foundation
+import LocalAuthentication
 
 private let petSize = NSSize(width: 190, height: 200)
 private let caffeinatePath = "/usr/bin/caffeinate"
@@ -108,6 +110,183 @@ private final class KeepAwakeController {
 private final class PetWindow: NSWindow {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+}
+
+private enum GuardPhotoError: LocalizedError {
+    case permissionDenied
+    case cameraUnavailable
+    case cannotConfigure
+    case photoDataUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .permissionDenied:
+            return "摄像头权限未开启"
+        case .cameraUnavailable:
+            return "没有找到可用摄像头"
+        case .cannotConfigure:
+            return "无法启动摄像头"
+        case .photoDataUnavailable:
+            return "摄像头没有返回照片数据"
+        }
+    }
+}
+
+private final class GuardPhotoCapture: NSObject, AVCapturePhotoCaptureDelegate {
+    private let session = AVCaptureSession()
+    private let output = AVCapturePhotoOutput()
+    private let sessionQueue = DispatchQueue(label: "local.anydocs.desktop-pet.guard-camera")
+    private var destinationURL: URL?
+    private var completion: ((Result<URL, Error>) -> Void)?
+    private var hasFinished = false
+
+    func capture(to directory: URL, completion: @escaping (Result<URL, Error>) -> Void) {
+        self.completion = completion
+
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            beginCapture(to: directory)
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                guard let self else { return }
+                if granted {
+                    self.beginCapture(to: directory)
+                } else {
+                    self.finish(.failure(GuardPhotoError.permissionDenied))
+                }
+            }
+        case .denied, .restricted:
+            finish(.failure(GuardPhotoError.permissionDenied))
+        @unknown default:
+            finish(.failure(GuardPhotoError.permissionDenied))
+        }
+    }
+
+    private func beginCapture(to directory: URL) {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+
+            do {
+                try FileManager.default.createDirectory(
+                    at: directory,
+                    withIntermediateDirectories: true
+                )
+
+                let filename = "guard-\(Self.timestamp())-\(UUID().uuidString.prefix(6)).jpg"
+                self.destinationURL = directory.appendingPathComponent(filename)
+
+                guard let device = AVCaptureDevice.default(
+                    .builtInWideAngleCamera,
+                    for: .video,
+                    position: .front
+                ) ?? AVCaptureDevice.default(for: .video) else {
+                    throw GuardPhotoError.cameraUnavailable
+                }
+
+                let input = try AVCaptureDeviceInput(device: device)
+                self.session.beginConfiguration()
+                defer { self.session.commitConfiguration() }
+                self.session.sessionPreset = .photo
+
+                guard self.session.canAddInput(input), self.session.canAddOutput(self.output) else {
+                    throw GuardPhotoError.cannotConfigure
+                }
+
+                self.session.addInput(input)
+                self.session.addOutput(self.output)
+
+                try device.lockForConfiguration()
+                if device.isExposureModeSupported(.continuousAutoExposure) {
+                    device.exposureMode = .continuousAutoExposure
+                    if device.isExposurePointOfInterestSupported {
+                        device.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5)
+                    }
+                }
+                if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
+                    device.whiteBalanceMode = .continuousAutoWhiteBalance
+                }
+                device.unlockForConfiguration()
+            } catch {
+                self.finish(.failure(error))
+                return
+            }
+
+            let settings: AVCapturePhotoSettings
+            if self.output.availablePhotoCodecTypes.contains(.jpeg) {
+                settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
+            } else {
+                settings = AVCapturePhotoSettings()
+            }
+            settings.photoQualityPrioritization = self.output.maxPhotoQualityPrioritization
+
+            self.session.startRunning()
+            // 相机启动后的前几帧尚未完成自动曝光，直接拍照会得到接近全黑的照片。
+            Thread.sleep(forTimeInterval: 1.0)
+            self.output.capturePhoto(with: settings, delegate: self)
+        }
+    }
+
+    func photoOutput(
+        _ output: AVCapturePhotoOutput,
+        didFinishProcessingPhoto photo: AVCapturePhoto,
+        error: Error?
+    ) {
+        if let error {
+            finish(.failure(error))
+            return
+        }
+
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            guard let destinationURL = self.destinationURL else {
+                self.finish(.failure(GuardPhotoError.photoDataUnavailable))
+                return
+            }
+            let data: Data
+            if let rawData = photo.fileDataRepresentation() {
+                data = rawData
+            } else if let cgImage = photo.cgImageRepresentation(),
+                      let encoded = NSBitmapImageRep(cgImage: cgImage).representation(
+                          using: .jpeg,
+                          properties: [.compressionFactor: 0.9]
+                      ) {
+                data = encoded
+            } else {
+                self.finish(.failure(GuardPhotoError.photoDataUnavailable))
+                return
+            }
+
+            do {
+                try data.write(to: destinationURL, options: .atomic)
+                self.finish(.success(destinationURL))
+            } catch {
+                self.finish(.failure(error))
+            }
+        }
+    }
+
+    private func finish(_ result: Result<URL, Error>) {
+        sessionQueue.async { [weak self] in
+            guard let self, !self.hasFinished else { return }
+            self.hasFinished = true
+
+            if self.session.isRunning {
+                self.session.stopRunning()
+            }
+
+            DispatchQueue.main.async {
+                self.completion?(result)
+                self.completion = nil
+            }
+        }
+    }
+
+    private static func timestamp() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        return formatter.string(from: Date())
+    }
 }
 
 private let spritePixelScale: CGFloat = 2.0
@@ -763,17 +942,177 @@ private final class PetView: NSView {
     }
 }
 
+private final class GuardOverlayWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+}
+
+private final class GuardOverlayView: NSView {
+    var onUnlock: (() -> Void)?
+    var onEmergencyExit: (() -> Void)?
+
+    private let startedAtLabel = NSTextField(labelWithString: "")
+    private let statusLabel = NSTextField(labelWithString: "")
+    private let unlockButton = NSButton(title: "使用 Touch ID 或系统密码解锁", target: nil, action: nil)
+    private let emergencyButton = NSButton(title: "紧急退出并锁屏", target: nil, action: nil)
+
+    init(frame frameRect: NSRect, skin: PetSkin) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        setup(skin: skin)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override var acceptsFirstResponder: Bool {
+        true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor(calibratedRed: 0.035, green: 0.045, blue: 0.055, alpha: 0.95).setFill()
+        NSBezierPath(rect: bounds).fill()
+    }
+
+    func updateStatus(_ text: String) {
+        statusLabel.stringValue = text
+    }
+
+    func updateGuardStartedAt(_ date: Date) {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        startedAtLabel.stringValue = "进入守卫模式：\(formatter.string(from: date))"
+    }
+
+    func setAuthenticating(_ authenticating: Bool) {
+        unlockButton.isEnabled = !authenticating
+        unlockButton.title = authenticating ? "正在验证..." : "使用 Touch ID 或系统密码解锁"
+    }
+
+    private func setup(skin: PetSkin) {
+        let imageView = NSImageView()
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        imageView.imageScaling = .scaleProportionallyUpOrDown
+        imageView.wantsLayer = true
+        imageView.layer?.magnificationFilter = .nearest
+        if let url = Bundle.main.url(
+            forResource: skin.imageResourceName,
+            withExtension: "png",
+            subdirectory: "Skins"
+        ) {
+            imageView.image = NSImage(contentsOf: url)
+        }
+        NSLayoutConstraint.activate([
+            imageView.widthAnchor.constraint(equalToConstant: 170),
+            imageView.heightAnchor.constraint(equalToConstant: 180)
+        ])
+
+        let titleLabel = NSTextField(labelWithString: "守卫模式已开启")
+        titleLabel.font = NSFont.systemFont(ofSize: 34, weight: .bold)
+        titleLabel.textColor = .white
+
+        let subtitleLabel = NSTextField(labelWithString: "屏幕不会进入系统锁屏，验证身份后即可继续使用")
+        subtitleLabel.font = NSFont.systemFont(ofSize: 15, weight: .medium)
+        subtitleLabel.textColor = NSColor.white.withAlphaComponent(0.68)
+
+        startedAtLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 22, weight: .semibold)
+        startedAtLabel.textColor = .white
+        startedAtLabel.alignment = .center
+
+        statusLabel.font = NSFont.systemFont(ofSize: 20, weight: .regular)
+        statusLabel.textColor = NSColor(calibratedRed: 0.98, green: 0.82, blue: 0.48, alpha: 1.0)
+        statusLabel.alignment = .center
+        statusLabel.lineBreakMode = .byWordWrapping
+        statusLabel.maximumNumberOfLines = 0
+        statusLabel.preferredMaxLayoutWidth = 760
+        NSLayoutConstraint.activate([
+            statusLabel.widthAnchor.constraint(equalToConstant: 760)
+        ])
+
+        unlockButton.target = self
+        unlockButton.action = #selector(handleUnlock)
+        unlockButton.bezelStyle = .rounded
+        unlockButton.controlSize = .large
+        unlockButton.font = NSFont.systemFont(ofSize: 16, weight: .semibold)
+        unlockButton.keyEquivalent = "\r"
+
+        emergencyButton.target = self
+        emergencyButton.action = #selector(handleEmergencyExit)
+        emergencyButton.bezelStyle = .rounded
+        emergencyButton.controlSize = .regular
+        emergencyButton.font = NSFont.systemFont(ofSize: 13, weight: .medium)
+
+        let escapeLabel = NSTextField(
+            labelWithString: "安全出口：Control + Option + Command + Esc，退出守卫并转到系统锁屏"
+        )
+        escapeLabel.font = NSFont.systemFont(ofSize: 12, weight: .regular)
+        escapeLabel.textColor = NSColor.white.withAlphaComponent(0.52)
+
+        let stack = NSStackView(views: [
+            imageView,
+            titleLabel,
+            startedAtLabel,
+            subtitleLabel,
+            statusLabel,
+            unlockButton,
+            emergencyButton,
+            escapeLabel
+        ])
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 16
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 40),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -40)
+        ])
+    }
+
+    @objc private func handleUnlock() {
+        onUnlock?()
+    }
+
+    @objc private func handleEmergencyExit() {
+        onEmergencyExit?()
+    }
+}
+
 private final class AppDelegate: NSObject, NSApplicationDelegate {
     private let petView = PetView(frame: NSRect(origin: .zero, size: petSize))
     private var window: PetWindow!
     private let keepAwake = KeepAwakeController()
     private var menu: NSMenu!
     private var keepAwakeItem: NSMenuItem!
+    private var guardItem: NSMenuItem!
     private var sequentialSkinItem: NSMenuItem!
     private var randomSkinItem: NSMenuItem!
     private var skinMenuItems: [PetSkin: NSMenuItem] = [:]
     private var autoSkinMode: AutoSkinMode? = AutoSkinMode.saved
     private var autoSkinTimer: Timer?
+    private var guardWindows: [GuardOverlayWindow] = []
+    private var guardViews: [GuardOverlayView] = []
+    private var guardEventMonitor: Any?
+    private var guardStartedAt = Date.distantPast
+    private var hasCapturedGuardPhoto = false
+    private var isAuthenticatingGuard = false
+    private var guardPhotoCapture: GuardPhotoCapture?
+
+    private var isGuardActive: Bool {
+        !guardWindows.isEmpty
+    }
+
+    private var guardPhotoDirectory: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Desktop")
+            .appendingPathComponent("仙剑桌面宠物")
+            .appendingPathComponent("守卫照片")
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupWindow()
@@ -783,6 +1122,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         if let autoSkinMode {
             startAutoSkinSwitching(autoSkinMode)
         }
+
         petView.sayGreeting("我是\(petView.skin.displayName)，点我一下看看能做什么。", seconds: 7)
         window.orderFrontRegardless()
     }
@@ -790,6 +1130,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         autoSkinTimer?.invalidate()
         autoSkinTimer = nil
+        removeGuardEventMonitor()
         keepAwake.stop()
     }
 
@@ -836,6 +1177,25 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         keepAwakeItem.target = self
         keepAwakeItem.image = NSImage(systemSymbolName: "sun.max.fill", accessibilityDescription: nil)
         menu.addItem(keepAwakeItem)
+
+        guardItem = NSMenuItem(title: "守卫模式", action: #selector(startGuardMode), keyEquivalent: "")
+        guardItem.target = self
+        guardItem.image = NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: nil)
+        menu.addItem(guardItem)
+
+        let guardPhotoFolderItem = NSMenuItem(
+            title: "打开守卫照片目录",
+            action: #selector(openGuardPhotoDirectory),
+            keyEquivalent: ""
+        )
+        guardPhotoFolderItem.target = self
+        guardPhotoFolderItem.image = NSImage(systemSymbolName: "folder.fill", accessibilityDescription: nil)
+        menu.addItem(guardPhotoFolderItem)
+
+        let cameraTestItem = NSMenuItem(title: "测试摄像头", action: #selector(testGuardCamera), keyEquivalent: "")
+        cameraTestItem.target = self
+        cameraTestItem.image = NSImage(systemSymbolName: "camera.fill", accessibilityDescription: nil)
+        menu.addItem(cameraTestItem)
 
         let skinRootItem = NSMenuItem(title: "切换形象", action: nil, keyEquivalent: "")
         skinRootItem.image = NSImage(systemSymbolName: "person.crop.circle", accessibilityDescription: nil)
@@ -924,6 +1284,335 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                 petView.say("启动失败：\(error.localizedDescription)", seconds: 6)
             }
         }
+    }
+
+    @objc private func startGuardMode() {
+        guard !isGuardActive else { return }
+
+        if !keepAwake.isActive {
+            do {
+                try keepAwake.start()
+            } catch {
+                showGuardAlert(
+                    title: "无法开启守卫模式",
+                    message: "保持清醒启动失败：\(error.localizedDescription)"
+                )
+                return
+            }
+        }
+
+        requestCameraAccess { [weak self] granted in
+            guard let self else { return }
+            if !granted {
+                self.showCameraPermissionAlert()
+            }
+            self.enterGuardMode()
+        }
+    }
+
+    private func requestCameraAccess(completion: @escaping (Bool) -> Void) {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            completion(true)
+        case .notDetermined:
+            NSApp.activate(ignoringOtherApps: true)
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                DispatchQueue.main.async {
+                    completion(granted)
+                }
+            }
+        case .denied, .restricted:
+            completion(false)
+        @unknown default:
+            completion(false)
+        }
+    }
+
+    private func enterGuardMode() {
+        hasCapturedGuardPhoto = false
+        guardPhotoCapture = nil
+        isAuthenticatingGuard = false
+        guardStartedAt = Date()
+
+        let cameraStatus = AVCaptureDevice.authorizationStatus(for: .video)
+        let initialStatus: String
+        switch cameraStatus {
+        case .authorized:
+            initialStatus = "摄像头已就绪。检测到鼠标或键盘操作时，会自动拍照。"
+        case .notDetermined:
+            initialStatus = "请允许摄像头权限。检测到鼠标或键盘操作时，会自动拍照。"
+        case .denied, .restricted:
+            initialStatus = "摄像头权限未开启。检测到操作时无法拍照，但仍可安全解锁。"
+        @unknown default:
+            initialStatus = "无法确认摄像头权限。检测到操作时仍可安全解锁。"
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+
+        for screen in NSScreen.screens {
+            let overlay = GuardOverlayView(frame: screen.frame, skin: petView.skin)
+            overlay.updateGuardStartedAt(guardStartedAt)
+            overlay.updateStatus(initialStatus)
+            overlay.onUnlock = { [weak self] in
+                self?.unlockGuard()
+            }
+            overlay.onEmergencyExit = { [weak self] in
+                self?.emergencyExitGuard()
+            }
+
+            let guardWindow = GuardOverlayWindow(
+                contentRect: screen.frame,
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
+            guardWindow.contentView = overlay
+            guardWindow.isOpaque = true
+            guardWindow.backgroundColor = .black
+            guardWindow.hasShadow = false
+            guardWindow.level = .screenSaver
+            guardWindow.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+            guardWindow.ignoresMouseEvents = false
+            guardWindow.acceptsMouseMovedEvents = true
+            guardWindow.isReleasedWhenClosed = false
+            guardWindow.hidesOnDeactivate = false
+            guardWindow.animationBehavior = .none
+            guardWindow.orderFrontRegardless()
+
+            guardWindows.append(guardWindow)
+            guardViews.append(overlay)
+        }
+
+        guardWindows.first?.makeKeyAndOrderFront(nil)
+        if let firstView = guardViews.first {
+            guardWindows.first?.makeFirstResponder(firstView)
+        }
+        installGuardEventMonitor()
+    }
+
+    private func installGuardEventMonitor() {
+        removeGuardEventMonitor()
+        guardEventMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown, .flagsChanged, .scrollWheel, .swipe]
+        ) { [weak self] event in
+            guard let self, self.isGuardActive else { return event }
+
+            if self.isGuardEmergencyShortcut(event) {
+                self.emergencyExitGuard()
+                return nil
+            }
+
+            if self.isAuthenticatingGuard {
+                return event
+            }
+
+            if event.type == .keyDown,
+               event.modifierFlags.contains(.command),
+               event.charactersIgnoringModifiers?.lowercased() == "q" {
+                self.emergencyExitGuard()
+                return nil
+            }
+
+            self.handleGuardInteraction()
+            return event
+        }
+    }
+
+    private func removeGuardEventMonitor() {
+        if let guardEventMonitor {
+            NSEvent.removeMonitor(guardEventMonitor)
+            self.guardEventMonitor = nil
+        }
+    }
+
+    private func isGuardEmergencyShortcut(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown, event.keyCode == 53 else { return false }
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        return flags.contains(.control) && flags.contains(.option) && flags.contains(.command)
+    }
+
+    private func handleGuardInteraction() {
+        guard !isAuthenticatingGuard, !hasCapturedGuardPhoto else { return }
+        guard Date().timeIntervalSince(guardStartedAt) >= 1.0 else { return }
+
+        hasCapturedGuardPhoto = true
+        updateGuardStatus("检测到有人操作，正在自动拍照...")
+        captureGuardPhoto()
+    }
+
+    private func captureGuardPhoto() {
+        let capture = GuardPhotoCapture()
+        guardPhotoCapture = capture
+        capture.capture(to: guardPhotoDirectory) { [weak self] result in
+            guard let self else { return }
+            self.guardPhotoCapture = nil
+            guard self.isGuardActive else { return }
+
+            switch result {
+            case .success(let url):
+                self.updateGuardStatus(
+                    "动我电脑，已为您自动拍照。\n照片已保存到：\(url.path)"
+                )
+            case .failure(let error):
+                self.updateGuardStatus(
+                    "检测到操作，但拍照失败：\(error.localizedDescription)\n请使用下方按钮安全解锁。"
+                )
+            }
+        }
+    }
+
+    private func unlockGuard() {
+        guard isGuardActive, !isAuthenticatingGuard else { return }
+
+        isAuthenticatingGuard = true
+        setGuardAuthenticating(true)
+
+        let context = LAContext()
+        context.localizedCancelTitle = "取消"
+        var authError: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &authError) else {
+            isAuthenticatingGuard = false
+            setGuardAuthenticating(false)
+            updateGuardStatus(
+                "当前无法使用 Touch ID 或系统密码验证：\(authError?.localizedDescription ?? "未知错误")\n请使用下方紧急退出。"
+            )
+            return
+        }
+
+        context.evaluatePolicy(
+            .deviceOwnerAuthentication,
+            localizedReason: "解锁仙剑桌面宠物守卫模式"
+        ) { [weak self] success, error in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isAuthenticatingGuard = false
+                self.setGuardAuthenticating(false)
+
+                if success {
+                    self.endGuardMode(showWelcome: true)
+                } else {
+                    self.updateGuardStatus(
+                        "身份验证未通过：\(error?.localizedDescription ?? "请重试")\n可以重试，或使用下方紧急退出。"
+                    )
+                    self.guardWindows.first?.makeKeyAndOrderFront(nil)
+                }
+            }
+        }
+    }
+
+    private func emergencyExitGuard() {
+        guard isGuardActive else { return }
+        endGuardMode(showWelcome: false)
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = ["-a", "ScreenSaverEngine"]
+        do {
+            try process.run()
+        } catch {
+            showGuardAlert(
+                title: "守卫模式已退出",
+                message: "系统锁屏启动失败：\(error.localizedDescription)。当前已回到桌面，不会把你锁在守卫界面里。"
+            )
+        }
+    }
+
+    private func endGuardMode(showWelcome: Bool) {
+        guard isGuardActive else { return }
+
+        removeGuardEventMonitor()
+        for guardWindow in guardWindows {
+            guardWindow.orderOut(nil)
+        }
+        guardWindows.removeAll()
+        guardViews.removeAll()
+        isAuthenticatingGuard = false
+        window.orderFrontRegardless()
+
+        if showWelcome {
+            petView.bounce()
+            petView.say("欢迎回来，我是\(petView.skin.displayName)。", seconds: 4)
+        }
+    }
+
+    private func updateGuardStatus(_ text: String) {
+        for guardView in guardViews {
+            guardView.updateStatus(text)
+        }
+    }
+
+    private func setGuardAuthenticating(_ authenticating: Bool) {
+        for guardView in guardViews {
+            guardView.setAuthenticating(authenticating)
+        }
+    }
+
+    @objc private func testGuardCamera() {
+        guard !isGuardActive else { return }
+
+        requestCameraAccess { [weak self] granted in
+            guard let self else { return }
+            guard granted else {
+                self.showCameraPermissionAlert()
+                return
+            }
+
+            self.petView.say("正在测试摄像头...", seconds: 3)
+            let capture = GuardPhotoCapture()
+            self.guardPhotoCapture = capture
+            capture.capture(to: self.guardPhotoDirectory) { [weak self] result in
+                guard let self else { return }
+                self.guardPhotoCapture = nil
+
+                switch result {
+                case .success(let url):
+                    self.petView.say("拍照成功，照片已保存。", seconds: 6)
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                case .failure(let error):
+                    self.showGuardAlert(
+                        title: "拍照失败",
+                        message: error.localizedDescription
+                    )
+                }
+            }
+        }
+    }
+
+    @objc private func openGuardPhotoDirectory() {
+        do {
+            try FileManager.default.createDirectory(
+                at: guardPhotoDirectory,
+                withIntermediateDirectories: true
+            )
+            NSWorkspace.shared.open(guardPhotoDirectory)
+        } catch {
+            showGuardAlert(
+                title: "无法打开守卫照片目录",
+                message: error.localizedDescription
+            )
+        }
+    }
+
+    private func showCameraPermissionAlert() {
+        let alert = NSAlert()
+        alert.messageText = "摄像头权限未开启"
+        alert.informativeText = "守卫模式需要摄像头权限才能自动拍照。请在“系统设置 > 隐私与安全性 > 相机”中允许“仙剑桌面宠物”。"
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "打开系统设置")
+        alert.addButton(withTitle: "稍后处理")
+        if alert.runModal() == .alertFirstButtonReturn,
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    private func showGuardAlert(title: String, message: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "知道了")
+        alert.runModal()
     }
 
     private func updateSkinItems() {
