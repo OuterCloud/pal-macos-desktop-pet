@@ -957,25 +957,37 @@ private final class PetView: NSView {
             didDrag = true
         }
 
-        var newOrigin = NSPoint(
+        let newOrigin = NSPoint(
             x: dragStartWindowOrigin.x + deltaX,
             y: dragStartWindowOrigin.y + deltaY
         )
 
-        if let screen = window.screen {
-            let visible = screen.visibleFrame
-            newOrigin.x = min(max(newOrigin.x, visible.minX), visible.maxX - window.frame.width)
-            newOrigin.y = min(max(newOrigin.y, visible.minY), visible.maxY - window.frame.height)
-        }
+        // 拖拽期间不能按起始屏幕夹取，否则窗口无法越过屏幕边界。
         window.setFrameOrigin(newOrigin)
     }
 
     override func mouseUp(with event: NSEvent) {
-        if !didDrag {
+        if didDrag {
+            clampWindowToScreen(containing: NSEvent.mouseLocation)
+        } else {
             onPetClicked?(convert(event.locationInWindow, from: nil))
         }
         dragStartScreenPoint = nil
         dragStartWindowOrigin = nil
+    }
+
+    private func clampWindowToScreen(containing point: NSPoint) {
+        guard let window else { return }
+        let targetScreen = NSScreen.screens.first { $0.frame.contains(point) }
+            ?? window.screen
+            ?? NSScreen.main
+        guard let targetScreen else { return }
+
+        let visible = targetScreen.visibleFrame
+        var origin = window.frame.origin
+        origin.x = min(max(origin.x, visible.minX), visible.maxX - window.frame.width)
+        origin.y = min(max(origin.y, visible.minY), visible.maxY - window.frame.height)
+        window.setFrameOrigin(origin)
     }
 
     override func rightMouseDown(with event: NSEvent) {
