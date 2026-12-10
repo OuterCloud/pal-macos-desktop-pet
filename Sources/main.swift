@@ -6,6 +6,40 @@ import LocalAuthentication
 private let petSize = NSSize(width: 190, height: 200)
 private let caffeinatePath = "/usr/bin/caffeinate"
 
+private enum PetSizeMode: String {
+    case normal
+    case mini
+
+    private static let storageKey = "desktopPet.sizeMode"
+
+    var windowSize: NSSize {
+        switch self {
+        case .normal:
+            return petSize
+        case .mini:
+            return NSSize(width: 114, height: 120)
+        }
+    }
+
+    var contentScale: CGFloat {
+        windowSize.width / petSize.width
+    }
+
+    static var saved: PetSizeMode {
+        guard
+            let rawValue = UserDefaults.standard.string(forKey: storageKey),
+            let mode = PetSizeMode(rawValue: rawValue)
+        else {
+            return .normal
+        }
+        return mode
+    }
+
+    func save() {
+        UserDefaults.standard.set(rawValue, forKey: Self.storageKey)
+    }
+}
+
 private func rgb(_ hex: UInt32, alpha: CGFloat = 1.0) -> NSColor {
     NSColor(
         calibratedRed: CGFloat((hex >> 16) & 0xFF) / 255.0,
@@ -522,6 +556,9 @@ private enum AutoSkinMode: String {
 
 private final class PetView: NSView {
     var onPetClicked: ((NSPoint) -> Void)?
+    var contentScale: CGFloat = 1.0 {
+        didSet { needsDisplay = true }
+    }
     var isKeepingAwake = false {
         didSet { needsDisplay = true }
     }
@@ -614,27 +651,34 @@ private final class PetView: NSView {
         let bob = quantize(rawBob)
         let bounceOffset = quantize(bounceOffset(at: time))
         let blink = previewBlink ?? blinkAmount(at: time)
-        let spriteBounds = spriteRect(yOffset: bob + bounceOffset)
+        let canvas = NSRect(
+            origin: .zero,
+            size: NSSize(
+                width: bounds.width / contentScale,
+                height: bounds.height / contentScale
+            )
+        )
+        let spriteBounds = spriteRect(in: canvas, yOffset: bob + bounceOffset)
         let spriteDisplayRect = displayRect(in: spriteBounds)
 
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current?.shouldAntialias = false
-        drawShadow(centerX: bounds.midX)
+        NSGraphicsContext.current?.cgContext.scaleBy(x: contentScale, y: contentScale)
+        drawShadow(centerX: canvas.midX)
         drawActiveAura(rect: spriteBounds.union(spriteDisplayRect), elapsed: elapsed)
         drawSprite(in: spriteDisplayRect, blink: blink)
-        NSGraphicsContext.restoreGraphicsState()
-
         if let text = visibleSpeech(at: time) {
-            drawSpeechBubble(text, above: spriteDisplayRect.maxY)
+            drawSpeechBubble(text, above: spriteDisplayRect.maxY, in: canvas)
         }
+        NSGraphicsContext.restoreGraphicsState()
     }
 
     private func quantize(_ value: CGFloat) -> CGFloat {
         floor(value / spritePixelScale) * spritePixelScale
     }
 
-    private func spriteRect(yOffset: CGFloat) -> NSRect {
-        NSRect(x: 40, y: 16 + yOffset, width: bounds.width - 80, height: 104)
+    private func spriteRect(in canvas: NSRect, yOffset: CGFloat) -> NSRect {
+        NSRect(x: 40, y: 16 + yOffset, width: canvas.width - 80, height: 104)
     }
 
     private func currentTime() -> TimeInterval {
@@ -759,7 +803,7 @@ private final class PetView: NSView {
         )
     }
 
-    private func drawSpeechBubble(_ text: String, above spriteTop: CGFloat) {
+    private func drawSpeechBubble(_ text: String, above spriteTop: CGFloat, in canvas: NSRect) {
         guard
             let left = bundledUIImage(named: "dialog-left"),
             let middle = bundledUIImage(named: "dialog-middle"),
@@ -775,9 +819,9 @@ private final class PetView: NSView {
         let middleRepeats = 4
         let bubbleWidth = leftSize.width + middleSize.width * CGFloat(middleRepeats) + rightSize.width
         let bubbleHeight = leftSize.height
-        let bubbleBottom = min(bounds.height - bubbleHeight - 4, spriteTop + 4)
+        let bubbleBottom = min(canvas.height - bubbleHeight - 4, spriteTop + 4)
         let bubbleRect = NSRect(
-            x: floor((bounds.width - bubbleWidth) / 2.0),
+            x: floor((canvas.width - bubbleWidth) / 2.0),
             y: bubbleBottom,
             width: bubbleWidth,
             height: bubbleHeight
@@ -814,8 +858,9 @@ private final class PetView: NSView {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineBreakMode = .byCharWrapping
+        let actualFontSize: CGFloat = contentScale < 1.0 ? 8.5 : 9.5
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 9.5, weight: .medium),
+            .font: NSFont.systemFont(ofSize: actualFontSize / contentScale, weight: .medium),
             .foregroundColor: rgb(0x35271D),
             .paragraphStyle: paragraph
         ]
@@ -912,25 +957,37 @@ private final class PetView: NSView {
             didDrag = true
         }
 
-        var newOrigin = NSPoint(
+        let newOrigin = NSPoint(
             x: dragStartWindowOrigin.x + deltaX,
             y: dragStartWindowOrigin.y + deltaY
         )
 
-        if let screen = window.screen {
-            let visible = screen.visibleFrame
-            newOrigin.x = min(max(newOrigin.x, visible.minX), visible.maxX - window.frame.width)
-            newOrigin.y = min(max(newOrigin.y, visible.minY), visible.maxY - window.frame.height)
-        }
+        // 拖拽期间不能按起始屏幕夹取，否则窗口无法越过屏幕边界。
         window.setFrameOrigin(newOrigin)
     }
 
     override func mouseUp(with event: NSEvent) {
-        if !didDrag {
+        if didDrag {
+            clampWindowToScreen(containing: NSEvent.mouseLocation)
+        } else {
             onPetClicked?(convert(event.locationInWindow, from: nil))
         }
         dragStartScreenPoint = nil
         dragStartWindowOrigin = nil
+    }
+
+    private func clampWindowToScreen(containing point: NSPoint) {
+        guard let window else { return }
+        let targetScreen = NSScreen.screens.first { $0.frame.contains(point) }
+            ?? window.screen
+            ?? NSScreen.main
+        guard let targetScreen else { return }
+
+        let visible = targetScreen.visibleFrame
+        var origin = window.frame.origin
+        origin.x = min(max(origin.x, visible.minX), visible.maxX - window.frame.width)
+        origin.y = min(max(origin.y, visible.minY), visible.maxY - window.frame.height)
+        window.setFrameOrigin(origin)
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -1089,12 +1146,14 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private let keepAwake = KeepAwakeController()
     private var menu: NSMenu!
     private var keepAwakeItem: NSMenuItem!
+    private var miniModeItem: NSMenuItem!
     private var guardItem: NSMenuItem!
     private var sequentialSkinItem: NSMenuItem!
     private var randomSkinItem: NSMenuItem!
     private var skinMenuItems: [PetSkin: NSMenuItem] = [:]
     private var autoSkinMode: AutoSkinMode? = AutoSkinMode.saved
     private var autoSkinTimer: Timer?
+    private var sizeMode: PetSizeMode = PetSizeMode.saved
     private var guardWindows: [GuardOverlayWindow] = []
     private var guardViews: [GuardOverlayView] = []
     private var guardEventMonitor: Any?
@@ -1135,12 +1194,14 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupWindow() {
+        petView.contentScale = sizeMode.contentScale
         window = PetWindow(
-            contentRect: NSRect(origin: .zero, size: petSize),
+            contentRect: NSRect(origin: .zero, size: sizeMode.windowSize),
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
+        petView.autoresizingMask = [.width, .height]
         window.contentView = petView
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -1177,6 +1238,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         keepAwakeItem.target = self
         keepAwakeItem.image = NSImage(systemSymbolName: "sun.max.fill", accessibilityDescription: nil)
         menu.addItem(keepAwakeItem)
+
+        miniModeItem = NSMenuItem(title: "迷你模式", action: #selector(toggleMiniMode), keyEquivalent: "")
+        miniModeItem.target = self
+        miniModeItem.image = NSImage(systemSymbolName: "rectangle.compress.vertical", accessibilityDescription: nil)
+        menu.addItem(miniModeItem)
 
         guardItem = NSMenuItem(title: "守卫模式", action: #selector(startGuardMode), keyEquivalent: "")
         guardItem.target = self
@@ -1258,8 +1324,46 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showMenu(at point: NSPoint) {
         petView.bounce()
         updateKeepAwakeItem(active: keepAwake.isActive)
+        updateSizeModeItem()
         updateSkinItems()
         menu.popUp(positioning: nil, at: point, in: petView)
+    }
+
+    private func updateSizeModeItem() {
+        miniModeItem.state = sizeMode == .mini ? .on : .off
+    }
+
+    @objc private func toggleMiniMode() {
+        let nextMode: PetSizeMode = sizeMode == .mini ? .normal : .mini
+        sizeMode = nextMode
+        nextMode.save()
+        applySizeMode(nextMode)
+        updateSizeModeItem()
+        petView.bounce()
+        petView.say(
+            nextMode == .mini ? "已进入迷你模式。" : "已恢复普通大小。",
+            seconds: 3
+        )
+    }
+
+    private func applySizeMode(_ mode: PetSizeMode) {
+        let oldFrame = window.frame
+        let newSize = mode.windowSize
+        let screen = window.screen ?? NSScreen.main
+        var origin = NSPoint(x: oldFrame.maxX - newSize.width, y: oldFrame.minY)
+
+        if let screen {
+            let visible = screen.visibleFrame
+            origin.x = min(max(origin.x, visible.minX), visible.maxX - newSize.width)
+            origin.y = min(max(origin.y, visible.minY), visible.maxY - newSize.height)
+        }
+
+        petView.contentScale = mode.contentScale
+        window.setFrame(
+            NSRect(origin: origin, size: newSize),
+            display: true,
+            animate: false
+        )
     }
 
     private func updateKeepAwakeItem(active: Bool) {
